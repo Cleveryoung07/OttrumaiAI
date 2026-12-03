@@ -30,7 +30,8 @@ def run_diagnosis(data: DiagnosticRequest):
 
     result = diagnose(
         data.telemetry.readings,
-        data.system_definition
+        data.system_definition,
+        historical_snapshots=data.historical_snapshots
     )
 
     return {
