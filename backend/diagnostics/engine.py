@@ -373,6 +373,7 @@ def diagnose(readings: List[Reading], system: SystemDefinition) -> dict:
         "correlations": correlations,
         "root_cause_analysis": rca_report,
         "propagation_analysis": propagation_report,
+        "temporal_analysis": temporal_report,
         "message": (
             f"OttrumaiAI detected {len(faults)} anomalies."
         ),
