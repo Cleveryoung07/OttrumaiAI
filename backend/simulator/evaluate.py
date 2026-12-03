@@ -181,6 +181,23 @@ def run_evaluation():
     print(f"PASS RATE       : {(passed / total) * 100:.1f}%")
     print("==============================================")
 
+    # Historical temporal progression scenario
+    historical = simulator.generate_historical_scenario()
+    temporal_result = diagnose(
+        historical[-1].readings, system, historical_snapshots=historical[:-1]
+    )["temporal_analysis"]
+    print("\n===== HISTORICAL TEMPORAL ANALYSIS =====")
+    print("Snapshots:", temporal_result["snapshot_count"])
+    print("Observations:", temporal_result["observation_count"])
+    print("First observed anomaly:", temporal_result["first_observed_anomaly"])
+    print("Temporal candidates:", temporal_result["temporal_relationship_count"])
+    for relationship in temporal_result["temporal_relationships"]:
+        print(
+            f"{relationship['earlier_component']} -> {relationship['later_component']} | "
+            f"{relationship['time_difference_seconds']}s | "
+            f"Causation confirmed: {relationship['causation_confirmed']}"
+        )
+
     # Print detailed multiple-fault report
     multiple_result = results[-1]["details"]
 
