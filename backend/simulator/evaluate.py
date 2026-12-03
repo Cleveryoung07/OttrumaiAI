@@ -208,7 +208,7 @@ def run_evaluation():
         print(
             f"Path: {' -> '.join(correlation['path'])}"
         )
-        # Print Root Cause Analysis Report
+    # Print Root Cause Analysis Report
     rca = multiple_result.get("root_cause_analysis", {})
 
     print("\n===== ROOT CAUSE ANALYSIS =====")
@@ -258,6 +258,36 @@ def run_evaluation():
         print("\nLimitations:")
         for limitation in rca.get("limitations", []):
             print(f"- {limitation}")
+        # Print Fault Propagation Analysis
+        propagation = multiple_result.get(
+            "propagation_analysis", {}
+        )
+
+        print("\n===== FAULT PROPAGATION ANALYSIS =====")
+
+        print(
+            "Relationship Count:",
+            propagation.get("relationship_count")
+        )
+
+        for relationship in propagation.get("relationships", []):
+
+            print(
+                f"\n{relationship['upstream_component']} "
+                f"-> {relationship['downstream_component']}"
+            )
+
+            print("Path:", " -> ".join(relationship["path"]))
+            print("Relationship:", relationship["relationship"])
+            print(
+                "Causation Confirmed:",
+                relationship["causation_confirmed"]
+            )
+
+        print("\nUnconnected Fault Pairs:")
+
+    for pair in propagation.get("unconnected_fault_pairs", []):
+        print(pair)
 
 
 if __name__ == "__main__":
