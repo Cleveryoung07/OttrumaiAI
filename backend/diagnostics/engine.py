@@ -5,7 +5,7 @@ from models.system import SystemDefinition
 from models.telemetry import Reading
 from models.evidence import EvidenceItem, DiagnosticEvidence
 from diagnostics.correlation import correlate_faults
-
+from diagnostics.rca import analyze_root_cause
 
 MAX_TELEMETRY_AGE_SECONDS = 5
 
@@ -333,6 +333,7 @@ def diagnose(readings: List[Reading], system: SystemDefinition) -> dict:
     for connection in system.connections:
         graph[connection.source].append(connection.target)
     correlations = correlate_faults(faults, graph)
+    rca_report = analyze_root_cause(faults, graph)
     
     if not faults:
         return {
@@ -355,7 +356,8 @@ def diagnose(readings: List[Reading], system: SystemDefinition) -> dict:
             ),
             "fault_count": 1,
             **faults[0],
-            "faults": faults
+            "faults": faults,
+            "root_cause_analysis": rca_report
         }
 
     return {
@@ -363,6 +365,7 @@ def diagnose(readings: List[Reading], system: SystemDefinition) -> dict:
         "fault_count": len(faults),
         "faults": faults,
         "correlations": correlations,
+        "root_cause_analysis": rca_report,
         "message": (
             f"OttrumaiAI detected {len(faults)} anomalies."
         ),

@@ -74,5 +74,17 @@ if response.status_code == 200:
 
         if "evidence" in fault:
             print("Evidence:", fault["evidence"])
+            print("\n===== ROOT CAUSE ANALYSIS =====")
+
+        rca = result.get("root_cause_analysis")
+
+        if rca:
+            print("Status:", rca["status"])
+            print("Primary Candidate:", rca["primary_candidate"])
+            print("All Candidates:", rca["candidates"])
+            print("Confidence:", rca["confidence"])
+            print("Limitations:", rca["limitations"])
+        else:
+            print("RCA report not found!")    
 else:
     print(response.text)

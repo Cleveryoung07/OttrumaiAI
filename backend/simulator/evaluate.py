@@ -208,6 +208,56 @@ def run_evaluation():
         print(
             f"Path: {' -> '.join(correlation['path'])}"
         )
+        # Print Root Cause Analysis Report
+    rca = multiple_result.get("root_cause_analysis", {})
+
+    print("\n===== ROOT CAUSE ANALYSIS =====")
+    print(f"Status: {rca.get('status')}")
+
+    primary = rca.get("primary_candidate")
+
+    if primary:
+        print("\nPrimary Candidate:")
+        print(f"Component: {primary['component']}")
+        print(f"Fault Type: {primary['fault_type']}")
+        print(
+            f"Downstream Fault Count: "
+            f"{primary['downstream_fault_count']}"
+        )
+
+        print("\nDownstream Faults:")
+        for fault in primary["downstream_faults"]:
+            print(
+                f"- {fault['component']} "
+                f"({fault['fault_type']})"
+            )
+            print(
+                f"  Path: {' -> '.join(fault['path'])}"
+            )
+
+        print("\nUpstream Faults:")
+        for fault in primary["upstream_faults"]:
+            print(
+                f"- {fault['component']} "
+                f"({fault['fault_type']})"
+            )
+
+        print("\nObserved Divergences:")
+
+        for divergence in rca.get("observed_divergences", []):
+            print(
+                f"\n{divergence['source_layer']} "
+                f"-> {divergence['target_layer']}"
+            )
+            print(f"Expected: {divergence['expected_value']}")
+            print(f"Observed: {divergence['observed_value']}")
+            print(f"Unit: {divergence['unit']}")
+
+        print(f"\nConfidence: {rca.get('confidence')}")
+
+        print("\nLimitations:")
+        for limitation in rca.get("limitations", []):
+            print(f"- {limitation}")
 
 
 if __name__ == "__main__":
