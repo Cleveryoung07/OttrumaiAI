@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from models.system import SystemDefinition
 from models.telemetry import Reading, TelemetryData
 
@@ -5,6 +7,7 @@ from models.telemetry import Reading, TelemetryData
 class SystemSimulator:
 
     def __init__(self):
+
         self.system = SystemDefinition(
             system="OttrumaiAI Simulated Temperature System",
 
@@ -28,6 +31,9 @@ class SystemSimulator:
 
     def generate_telemetry(self, temperature=84.7):
 
+        # Record when this observation cycle was generated
+        timestamp = datetime.now(timezone.utc)
+
         layers = [
             "sensor",
             "esp32",
@@ -40,12 +46,14 @@ class SystemSimulator:
         readings = []
 
         for layer in layers:
+
             readings.append(
                 Reading(
                     layer=layer,
                     value=temperature,
                     unit="C",
-                    status="ok"
+                    status="ok",
+                    timestamp=timestamp
                 )
             )
 
@@ -71,7 +79,10 @@ if __name__ == "__main__":
     print("\nGenerated Telemetry:")
 
     for reading in telemetry.readings:
+
         print(
             f"{reading.layer}: "
-            f"{reading.value} {reading.unit}"
+            f"{reading.value} {reading.unit} "
+            f"| Status: {reading.status} "
+            f"| Timestamp: {reading.timestamp}"
         )

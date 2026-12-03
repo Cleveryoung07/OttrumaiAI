@@ -1,0 +1,214 @@
+from simulator.system_simulator import SystemSimulator
+from simulator.fault_injector import FaultInjector
+from diagnostics.engine import diagnose
+
+
+def evaluate_scenario(
+    name,
+    telemetry,
+    system,
+    expected_status,
+    expected_fault_type=None
+):
+
+    result = diagnose(telemetry.readings, system)
+
+    actual_status = result.get("status")
+
+    # Collect all detected fault types
+    if actual_status == "multiple_faults":
+        actual_fault_types = {
+            fault["fault_type"]
+            for fault in result["faults"]
+        }
+
+    elif result.get("fault_type"):
+        actual_fault_types = {result["fault_type"]}
+
+    else:
+        actual_fault_types = set()
+
+    # Support both one fault and multiple faults
+    if isinstance(expected_fault_type, list):
+        expected_fault_types = set(expected_fault_type)
+
+    elif expected_fault_type:
+        expected_fault_types = {expected_fault_type}
+
+    else:
+        expected_fault_types = set()
+
+    passed = (
+        actual_status == expected_status
+        and actual_fault_types == expected_fault_types
+    )
+
+    return {
+        "scenario": name,
+        "expected": ", ".join(sorted(expected_fault_types))
+            or expected_status,
+        "actual": ", ".join(sorted(actual_fault_types))
+            or actual_status,
+        "result": "PASS" if passed else "FAIL",
+        "details": result
+    }
+
+
+def run_evaluation():
+
+    simulator = SystemSimulator()
+
+    healthy_telemetry = simulator.generate_telemetry()
+    system = simulator.system
+
+    scenarios = [
+
+        (
+            "Healthy System",
+            healthy_telemetry,
+            "healthy",
+            None
+        ),
+
+        (
+            "API Scaling Error",
+            FaultInjector.inject_api_scaling_error(
+                healthy_telemetry
+            ),
+            "fault_detected",
+            "value_divergence"
+        ),
+
+        (
+            "Sensor Failure",
+            FaultInjector.inject_sensor_failure(
+                healthy_telemetry
+            ),
+            "fault_detected",
+            "telemetry_failure"
+        ),
+
+        (
+            "Unit Mismatch",
+            FaultInjector.inject_unit_mismatch(
+                healthy_telemetry
+            ),
+            "fault_detected",
+            "unit_mismatch"
+        ),
+
+        (
+            "Missing Telemetry",
+            FaultInjector.inject_missing_telemetry(
+                healthy_telemetry
+            ),
+            "insufficient_data",
+            "missing_telemetry"
+        ),
+
+        (
+            "Stale Telemetry",
+            FaultInjector.inject_stale_telemetry(
+                healthy_telemetry,
+                age_seconds=15
+            ),
+            "fault_detected",
+            "stale_telemetry"
+        ),
+
+        (
+            "Multiple Simultaneous Faults",
+            FaultInjector.inject_multiple_faults(
+                healthy_telemetry
+            ),
+            "multiple_faults",
+            [
+                "telemetry_failure",
+                "stale_telemetry",
+                "value_divergence"
+            ]
+        )
+    ]
+
+    results = []
+
+    for name, telemetry, expected_status, expected_fault in scenarios:
+
+        result = evaluate_scenario(
+            name,
+            telemetry,
+            system,
+            expected_status,
+            expected_fault
+        )
+
+        results.append(result)
+
+    print("\n==============================================")
+    print("       OTTRUMAI AI - DIAGNOSTIC EVALUATION")
+    print("==============================================")
+
+    print(
+        f"\n{'SCENARIO':<32}"
+        f"{'EXPECTED STATUS':<20}"
+        f"{'ACTUAL STATUS':<20}"
+        f"{'RESULT'}"
+    )
+
+    print("-" * 95)
+
+    for result in results:
+
+        print(
+            f"{result['scenario']:<32}"
+            f"{result['expected'][:19]:<20}"
+            f"{result['actual'][:19]:<20}"
+            f"{result['result']}"
+        )
+
+    passed = sum(
+        1 for result in results
+        if result["result"] == "PASS"
+    )
+
+    total = len(results)
+    failed = total - passed
+
+    print("\n==============================================")
+    print(f"TOTAL SCENARIOS : {total}")
+    print(f"PASSED          : {passed}")
+    print(f"FAILED          : {failed}")
+    print(f"PASS RATE       : {(passed / total) * 100:.1f}%")
+    print("==============================================")
+
+    # Print detailed multiple-fault report
+    multiple_result = results[-1]["details"]
+
+    print("\n===== MULTI-FAULT DIAGNOSTIC REPORT =====")
+    print(f"Overall status: {multiple_result['status']}")
+    print(f"Faults detected: {multiple_result['fault_count']}")
+
+    for index, fault in enumerate(multiple_result["faults"], 1):
+
+        print(f"\n{index}. {fault['fault_layer']}")
+        print(f"   Type: {fault['fault_type']}")
+        print(f"   Message: {fault['message']}")
+        print(f"   Severity: {fault['severity']}")
+        print(f"   Priority: {fault['priority']}")
+
+    print("\n===== FAULT CORRELATION REPORT =====")
+    for correlation in multiple_result["correlations"]:
+        print(
+            f"\n{correlation['upstream_fault']} "
+            f"-> {correlation['downstream_fault']}"
+        )
+        print(
+            f"Relationship: {correlation['relationship']}"
+        )
+        print(
+            f"Path: {' -> '.join(correlation['path'])}"
+        )
+
+
+if __name__ == "__main__":
+    run_evaluation()

@@ -9,9 +9,7 @@ class EvidenceItem(BaseModel):
     value: Optional[float] = None
     unit: Optional[str] = None
     status: str = "ok"
-    observed_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    observed_at: Optional[datetime] = None
     description: Optional[str] = None
 
 
