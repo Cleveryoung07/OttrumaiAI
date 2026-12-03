@@ -2,7 +2,8 @@ from datetime import datetime, timezone
 from typing import Dict, List
 from diagnostics.severity import prioritize_faults
 from models.system import SystemDefinition
-from models.telemetry import Reading
+from models.telemetry import Reading, TelemetryData
+from diagnostics.temporal import analyze_temporal_order
 from models.evidence import EvidenceItem, DiagnosticEvidence
 from diagnostics.correlation import correlate_faults
 from diagnostics.rca import analyze_root_cause
@@ -41,7 +42,7 @@ def create_evidence(
     return diagnostic.model_dump(mode="json")
 
 
-def diagnose(readings: List[Reading], system: SystemDefinition) -> dict:
+def diagnose(readings: List[Reading], system: SystemDefinition, historical_snapshots=None) -> dict:
 
     reading_map: Dict[str, Reading] = {
         reading.layer: reading for reading in readings
@@ -340,12 +341,23 @@ def diagnose(readings: List[Reading], system: SystemDefinition) -> dict:
     faults,
     graph
 )
+    current_telemetry = TelemetryData(
+        system=system.system,
+        sensor_type="unknown",
+        readings=readings
+    )
+    temporal_report = analyze_temporal_order(
+        current_telemetry,
+        graph=graph,
+        historical_snapshots=historical_snapshots
+    )
     
     if not faults:
         return {
             "status": "healthy",
             "fault_count": 0,
             "faults": [],
+            "temporal_analysis": temporal_report,
             "message": "No obvious faults detected."
         }
 
@@ -363,7 +375,9 @@ def diagnose(readings: List[Reading], system: SystemDefinition) -> dict:
             "fault_count": 1,
             **faults[0],
             "faults": faults,
-            "root_cause_analysis": rca_report
+            "root_cause_analysis": rca_report,
+            "propagation_analysis": propagation_report,
+            "temporal_analysis": temporal_report
         }
 
     return {
