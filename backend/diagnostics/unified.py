@@ -1,5 +1,6 @@
 from diagnostics.code_analyzer import analyze_source_files
 from diagnostics.engine import diagnose
+from diagnostics.robustness import analyze_telemetry_quality
 
 
 def _component_matches_path(component_id: str, file_path: str) -> bool:
@@ -16,9 +17,17 @@ def run_unified_diagnosis(
     readings,
     system,
     source_files,
-    historical_snapshots=None
+    historical_snapshots=None,
+    quality_now=None,
+    max_clock_skew_seconds=5.0
 ) -> dict:
-    """Combine telemetry diagnosis and source findings without asserting causation."""
+    """Combine telemetry, code, and telemetry-quality evidence without asserting causation."""
+    quality_report = analyze_telemetry_quality(
+        readings,
+        system,
+        now=quality_now,
+        max_clock_skew_seconds=max_clock_skew_seconds
+    )
     telemetry_report = diagnose(
         readings,
         system,
@@ -114,9 +123,13 @@ def run_unified_diagnosis(
         "status": status,
         "telemetry_status": telemetry_report.get("status"),
         "code_analysis_status": code_report["status"],
+        "telemetry_quality_status": quality_report["status"],
         "summary": {
             "telemetry_fault_count": len(telemetry_faults),
             "code_finding_count": code_report["finding_count"],
+            "telemetry_quality_finding_count": quality_report["finding_count"],
+            "telemetry_quality_high_severity_count": quality_report["high_severity_count"],
+            "telemetry_quality_medium_severity_count": quality_report["medium_severity_count"],
             "components_with_combined_evidence": sum(
                 1 for item in candidates
                 if len(item["evidence_sources"]) == 2
@@ -126,9 +139,12 @@ def run_unified_diagnosis(
         "investigation_candidates": candidates,
         "evidence_links": linked_findings,
         "unmapped_code_findings": unmapped_findings,
+        "telemetry_quality": quality_report,
         "telemetry_diagnosis": telemetry_report,
         "code_analysis": code_report,
         "limitations": [
+            "Telemetry quality findings describe the supplied data, not the physical health of a component.",
+            "Quality findings are reported alongside diagnosis; they do not silently remove or repair readings.",
             "A code finding and telemetry fault mapped to the same component are co-located evidence, not proof that the code finding caused the telemetry fault.",
             "Source-to-component mapping is intentionally conservative and uses explicit component-name tokens in supplied file paths only.",
             "Findings in files whose paths do not identify a system component remain unmapped.",
