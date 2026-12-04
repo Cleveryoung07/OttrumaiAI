@@ -161,3 +161,76 @@ def diagnose_live(data: LiveUnifiedDiagnosticRequest, request: Request, device_i
         "reading_selection": "latest_observation_per_component_for_device",
         "diagnosis": result,
     }
+
+
+@app.post("/diagnose/fleet")
+def diagnose_fleet(data: LiveUnifiedDiagnosticRequest, request: Request):
+    """Diagnose each device independently; never combine readings across devices."""
+    buffer = request.app.state.telemetry_buffer
+    system_name = data.system_definition.system
+    devices = buffer.devices(system=system_name)
+    if not devices:
+        raise HTTPException(
+            status_code=503,
+            detail=f"No MQTT devices have telemetry for system '{system_name}'.",
+        )
+
+    results = []
+    for device in devices:
+        device_id = device["device_id"]
+        sensor_type, readings = buffer.latest_readings(
+            system_name, device_id=device_id
+        )
+        if not readings:
+            continue
+        if data.sensor_type != sensor_type:
+            results.append({
+                "device_id": device_id,
+                "status": "sensor_type_conflict",
+                "sensor_type": sensor_type,
+                "message": (
+                    f"Device reports sensor type '{sensor_type}', not "
+                    f"'{data.sensor_type}'."
+                ),
+                "diagnosis": None,
+            })
+            continue
+
+        messages = buffer.snapshot(system=system_name, device_id=device_id)
+        diagnosis = run_unified_diagnosis(
+            readings=readings,
+            system=data.system_definition,
+            source_files=[item.model_dump() for item in data.source_files],
+        )
+        telemetry_status = diagnosis.get("telemetry_status")
+        quality_status = diagnosis.get("telemetry_quality_status")
+        has_anomaly = (
+            telemetry_status not in (None, "healthy", "no_findings_detected")
+            or quality_status not in (None, "clean", "healthy")
+        )
+        results.append({
+            "device_id": device_id,
+            "status": "anomaly_detected" if has_anomaly else "healthy",
+            "sensor_type": sensor_type,
+            "reading_count": len(readings),
+            "buffered_message_count": len(messages),
+            "diagnosis": diagnosis,
+        })
+
+    anomaly_count = sum(item["status"] == "anomaly_detected" for item in results)
+    healthy_count = sum(item["status"] == "healthy" for item in results)
+    conflict_count = sum(item["status"] == "sensor_type_conflict" for item in results)
+    return {
+        "system": system_name,
+        "device_count": len(devices),
+        "healthy_device_count": healthy_count,
+        "anomalous_device_count": anomaly_count,
+        "sensor_type_conflict_count": conflict_count,
+        "isolation_policy": "independent_device_diagnoses_no_cross_device_evidence",
+        "devices": results,
+        "limitations": [
+            "Each device is diagnosed independently; readings are never compared across devices.",
+            "An anomaly identifies an investigation target, not a confirmed physical root cause.",
+            "Devices with a different sensor type are reported as conflicts and are not diagnosed against this request.",
+        ],
+    }
