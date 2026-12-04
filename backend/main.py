@@ -118,6 +118,7 @@ def live_telemetry(request: Request, limit: int = Query(default=100, ge=1, le=10
 def diagnose_live(data: LiveUnifiedDiagnosticRequest, request: Request):
     buffer = request.app.state.telemetry_buffer
     system_name = data.system_definition.system
+    buffered_messages = buffer.snapshot(system=system_name)
     sensor_type, readings = buffer.latest_readings(system_name)
     if not readings:
         raise HTTPException(
@@ -139,5 +140,7 @@ def diagnose_live(data: LiveUnifiedDiagnosticRequest, request: Request):
         "system": system_name,
         "sensor_type": sensor_type,
         "reading_count": len(readings),
+        "buffered_message_count": len(buffered_messages),
+        "reading_selection": "latest_observation_per_component",
         "diagnosis": result,
     }
