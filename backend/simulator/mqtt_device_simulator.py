@@ -30,6 +30,7 @@ def build_messages(
     system: str,
     value: float = 24.0,
     scenario: str = "healthy",
+    device_id: str = "virtual-esp32-01",
     layers: list[str] | None = None,
     fault_layer: str = "api",
     fault_multiplier: float = 10.0,
@@ -111,6 +112,7 @@ def build_messages(
         messages.append({
             "message_id": str(uuid4()),
             "system": system.strip(),
+            "device_id": device_id,
             "sensor_type": "temperature",
             "reading": {
                 "layer": layer,
@@ -169,6 +171,7 @@ def parse_args(argv=None):
     parser.add_argument("--port", type=int, default=1883, help="MQTT broker port")
     parser.add_argument("--topic", default="ottrumai/telemetry")
     parser.add_argument("--system", default="OttrumaiAI_Test")
+    parser.add_argument("--device-id", default="virtual-esp32-01")
     parser.add_argument("--interval", type=_positive_float, default=2.0)
     parser.add_argument("--value", type=_finite_float, default=24.0)
     parser.add_argument("--scenario", choices=SCENARIOS, default="healthy")
@@ -193,6 +196,7 @@ def main(argv=None) -> None:
         system=args.system,
         value=args.value,
         scenario=args.scenario,
+        device_id=args.device_id,
         layers=args.layers,
         fault_layer=args.fault_layer,
         fault_multiplier=args.fault_multiplier,
@@ -216,6 +220,7 @@ def main(argv=None) -> None:
                 system=args.system,
                 value=args.value,
                 scenario=args.scenario,
+                device_id=args.device_id,
                 layers=args.layers,
                 fault_layer=args.fault_layer,
                 fault_multiplier=args.fault_multiplier,
@@ -228,7 +233,7 @@ def main(argv=None) -> None:
                     raise TimeoutError("MQTT publish did not complete within 10 seconds")
             print(
                 f"Published scenario={args.scenario} messages={len(messages)} "
-                f"system={args.system}",
+                f"system={args.system} device_id={args.device_id}",
                 flush=True,
             )
             if args.once:
