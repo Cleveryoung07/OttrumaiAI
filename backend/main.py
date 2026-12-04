@@ -8,6 +8,8 @@ from diagnostics.engine import diagnose
 from diagnostics.graph import build_graph
 from models.code_analysis import CodeAnalysisRequest
 from diagnostics.code_analyzer import analyze_source_files
+from models.unified_diagnostics import UnifiedDiagnosticRequest
+from diagnostics.unified import run_unified_diagnosis
 
 
 app = FastAPI(
@@ -59,3 +61,18 @@ def analyze_code(data: CodeAnalysisRequest):
         item.model_dump() for item in data.source_files
     ])
     return result
+
+
+@app.post("/diagnose/unified")
+def run_unified_diagnostic(data: UnifiedDiagnosticRequest):
+    result = run_unified_diagnosis(
+        readings=data.telemetry.readings,
+        system=data.system_definition,
+        source_files=[item.model_dump() for item in data.source_files],
+        historical_snapshots=data.historical_snapshots
+    )
+    return {
+        "system": data.telemetry.system,
+        "sensor_type": data.telemetry.sensor_type,
+        "diagnosis": result
+    }
