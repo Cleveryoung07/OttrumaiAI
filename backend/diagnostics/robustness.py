@@ -14,8 +14,9 @@ def analyze_telemetry_quality(
     """
     Inspect telemetry quality before diagnosis.
 
-    This module reports data-quality concerns. It does not silently discard,
-    rewrite, or repair readings and does not infer physical root causes.
+    Missing readings are evaluated only for components explicitly configured
+    with telemetry_expected=True. Infrastructure and presentation components
+    are not assumed to emit telemetry merely because they exist in the graph.
     """
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
@@ -64,7 +65,10 @@ def analyze_telemetry_quality(
                 "message": "Reading value is NaN or infinite and is unsuitable for numeric comparison."
             })
 
-    expected = {component.id for component in system.components}
+    expected = {
+        component.id for component in system.components
+        if component.telemetry_expected
+    }
     received = set(by_layer)
 
     for component in sorted(expected - received):
@@ -72,7 +76,7 @@ def analyze_telemetry_quality(
             "type": "missing_component",
             "severity": "high",
             "component": component,
-            "message": "No reading was supplied for this system component."
+            "message": "No reading was supplied for a component configured to emit telemetry."
         })
 
     for component, entries in by_layer.items():
@@ -141,6 +145,7 @@ def analyze_telemetry_quality(
         "medium_severity_count": medium_count,
         "findings": findings,
         "limitations": [
+            "Missing telemetry is checked only for components explicitly marked telemetry_expected.",
             "Quality findings describe the supplied data, not the physical health of a component.",
             "Clock skew is estimated from timestamps and cannot identify which clock is incorrect.",
             "Different units may be valid if an intentional conversion occurs between components.",
