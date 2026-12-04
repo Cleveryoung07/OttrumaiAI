@@ -5,6 +5,7 @@ from typing import List
 class Component(BaseModel):
     id: str
     type: str
+    telemetry_expected: bool = False
 
 
 class Connection(BaseModel):
