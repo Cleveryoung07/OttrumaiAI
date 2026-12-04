@@ -6,6 +6,8 @@ from models.diagnostics import DiagnosticRequest
 
 from diagnostics.engine import diagnose
 from diagnostics.graph import build_graph
+from models.code_analysis import CodeAnalysisRequest
+from diagnostics.code_analyzer import analyze_source_files
 
 
 app = FastAPI(
@@ -50,3 +52,10 @@ def create_system_graph(system: SystemDefinition):
         "system": system.system,
         "graph": graph
     }
+
+@app.post("/analyze-code")
+def analyze_code(data: CodeAnalysisRequest):
+    result = analyze_source_files([
+        item.model_dump() for item in data.source_files
+    ])
+    return result
