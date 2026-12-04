@@ -56,7 +56,7 @@ def diagnose(readings: List[Reading], system: SystemDefinition, historical_snaps
     missing_components = [
         component.id
         for component in system.components
-        if component.id not in reading_map
+        if component.telemetry_expected and component.id not in reading_map
     ]
 
     for component in missing_components:
