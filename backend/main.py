@@ -15,6 +15,7 @@ from models.unified_diagnostics import UnifiedDiagnosticRequest
 from diagnostics.unified import run_unified_diagnosis
 from models.live_diagnostics import LiveUnifiedDiagnosticRequest
 from mqtt.buffer import TelemetryBuffer
+from mqtt.storage import SQLiteTelemetryStore
 from mqtt.subscriber import MqttSubscriber
 
 logger = logging.getLogger(__name__)
@@ -23,7 +24,9 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     capacity = int(os.getenv("MQTT_BUFFER_CAPACITY", "1000"))
-    buffer = TelemetryBuffer(capacity=capacity)
+    store = SQLiteTelemetryStore()
+    buffer = TelemetryBuffer(capacity=capacity, store=store)
+    app.state.telemetry_store = store
     subscriber = MqttSubscriber(buffer)
     app.state.telemetry_buffer = buffer
     app.state.mqtt_subscriber = subscriber
@@ -102,24 +105,37 @@ def run_unified_diagnostic(data: UnifiedDiagnosticRequest):
     }
 
 
+@app.get("/telemetry/devices")
+def telemetry_devices(request: Request, system: str | None = None):
+    return {"devices": request.app.state.telemetry_buffer.devices(system=system)}
+
+
 @app.get("/telemetry/live")
-def live_telemetry(request: Request, limit: int = Query(default=100, ge=1, le=1000)):
+def live_telemetry(request: Request, limit: int = Query(default=100, ge=1, le=1000), system: str | None = None, device_id: str | None = None):
     buffer = request.app.state.telemetry_buffer
     subscriber = request.app.state.mqtt_subscriber
-    messages = buffer.snapshot()[-limit:]
+    messages = buffer.snapshot(system=system, device_id=device_id)[-limit:]
     return {
         "mqtt": subscriber.status(),
         "buffer": buffer.stats(),
+        "filters": {"system": system, "device_id": device_id},
         "messages": [message.model_dump(mode="json") for message in messages],
     }
 
 
 @app.post("/diagnose/live")
-def diagnose_live(data: LiveUnifiedDiagnosticRequest, request: Request):
+def diagnose_live(data: LiveUnifiedDiagnosticRequest, request: Request, device_id: str | None = None):
     buffer = request.app.state.telemetry_buffer
     system_name = data.system_definition.system
-    buffered_messages = buffer.snapshot(system=system_name)
-    sensor_type, readings = buffer.latest_readings(system_name)
+    devices = buffer.devices(system=system_name)
+    if device_id is None and len(devices) > 1:
+        raise HTTPException(status_code=409, detail={
+            "message": "Multiple devices have telemetry; specify device_id.",
+            "available_devices": [item["device_id"] for item in devices],
+        })
+    selected_device = device_id or (devices[0]["device_id"] if devices else None)
+    buffered_messages = buffer.snapshot(system=system_name, device_id=selected_device)
+    sensor_type, readings = buffer.latest_readings(system_name, device_id=selected_device)
     if not readings:
         raise HTTPException(
             status_code=503,
@@ -138,9 +154,10 @@ def diagnose_live(data: LiveUnifiedDiagnosticRequest, request: Request):
     )
     return {
         "system": system_name,
+        "device_id": selected_device,
         "sensor_type": sensor_type,
         "reading_count": len(readings),
         "buffered_message_count": len(buffered_messages),
-        "reading_selection": "latest_observation_per_component",
+        "reading_selection": "latest_observation_per_component_for_device",
         "diagnosis": result,
     }

@@ -17,6 +17,7 @@ def test_healthy_default_simulates_full_pipeline_observations():
     messages = build_messages("demo", now=datetime(2026, 1, 1, tzinfo=timezone.utc))
     assert {item["reading"]["layer"] for item in messages} == set(PIPELINE_LAYERS)
     assert all(item["reading"]["status"] == "ok" for item in messages)
+    assert {item["device_id"] for item in messages} == {"virtual-esp32-01"}
     for message in messages:
         MqttTelemetryMessage.model_validate(message)
 

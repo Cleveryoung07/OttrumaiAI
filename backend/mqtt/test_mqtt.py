@@ -205,7 +205,7 @@ def test_api_lifespan_preserves_routes_and_exposes_live_data(monkeypatch):
         def stop(self): self.stopped = True
         def status(self): return {"enabled": True, "connected": True}
 
-    monkeypatch.setattr(main, "TelemetryBuffer", lambda capacity: buffer)
+    monkeypatch.setattr(main, "TelemetryBuffer", lambda capacity, store=None: buffer)
 
     monkeypatch.setattr(main, "MqttSubscriber", StubSubscriber)
     with TestClient(main.app) as client:
