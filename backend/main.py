@@ -1,6 +1,9 @@
-from fastapi import FastAPI
+import logging
+import os
+from contextlib import asynccontextmanager
 
-from models.telemetry import TelemetryData
+from fastapi import FastAPI, HTTPException, Query, Request
+
 from models.system import SystemDefinition
 from models.diagnostics import DiagnosticRequest
 
@@ -10,12 +13,36 @@ from models.code_analysis import CodeAnalysisRequest
 from diagnostics.code_analyzer import analyze_source_files
 from models.unified_diagnostics import UnifiedDiagnosticRequest
 from diagnostics.unified import run_unified_diagnosis
+from models.live_diagnostics import LiveUnifiedDiagnosticRequest
+from mqtt.buffer import TelemetryBuffer
+from mqtt.subscriber import MqttSubscriber
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    capacity = int(os.getenv("MQTT_BUFFER_CAPACITY", "1000"))
+    buffer = TelemetryBuffer(capacity=capacity)
+    subscriber = MqttSubscriber(buffer)
+    app.state.telemetry_buffer = buffer
+    app.state.mqtt_subscriber = subscriber
+    try:
+        try:
+            subscriber.start()
+        except Exception:
+            # MQTT availability must not prevent the diagnostic API from starting.
+            logger.exception("MQTT subscriber could not start; API remains available")
+        yield
+    finally:
+        subscriber.stop()
 
 
 app = FastAPI(
     title="OorAI Diagnostic Engine",
     description="Cross-layer diagnostics for connected systems",
-    version="0.4.0"
+    version="0.4.0",
+    lifespan=lifespan,
 )
 
 
@@ -31,13 +58,11 @@ def root():
 
 @app.post("/diagnose")
 def run_diagnosis(data: DiagnosticRequest):
-
     result = diagnose(
         data.telemetry.readings,
         data.system_definition,
         historical_snapshots=data.historical_snapshots
     )
-
     return {
         "system": data.telemetry.system,
         "sensor_type": data.telemetry.sensor_type,
@@ -47,13 +72,12 @@ def run_diagnosis(data: DiagnosticRequest):
 
 @app.post("/system/graph")
 def create_system_graph(system: SystemDefinition):
-
     graph = build_graph(system)
-
     return {
         "system": system.system,
         "graph": graph
     }
+
 
 @app.post("/analyze-code")
 def analyze_code(data: CodeAnalysisRequest):
@@ -75,4 +99,45 @@ def run_unified_diagnostic(data: UnifiedDiagnosticRequest):
         "system": data.telemetry.system,
         "sensor_type": data.telemetry.sensor_type,
         "diagnosis": result
+    }
+
+
+@app.get("/telemetry/live")
+def live_telemetry(request: Request, limit: int = Query(default=100, ge=1, le=1000)):
+    buffer = request.app.state.telemetry_buffer
+    subscriber = request.app.state.mqtt_subscriber
+    messages = buffer.snapshot()[-limit:]
+    return {
+        "mqtt": subscriber.status(),
+        "buffer": buffer.stats(),
+        "messages": [message.model_dump(mode="json") for message in messages],
+    }
+
+
+@app.post("/diagnose/live")
+def diagnose_live(data: LiveUnifiedDiagnosticRequest, request: Request):
+    buffer = request.app.state.telemetry_buffer
+    system_name = data.system_definition.system
+    sensor_type, readings = buffer.latest_readings(system_name)
+    if not readings:
+        raise HTTPException(
+            status_code=503,
+            detail=f"No MQTT telemetry is buffered for system '{system_name}'.",
+        )
+    if data.sensor_type != sensor_type:
+        raise HTTPException(
+            status_code=409,
+            detail=(f"Buffered sensor type is '{sensor_type}', not "
+                    f"'{data.sensor_type}'."),
+        )
+    result = run_unified_diagnosis(
+        readings=readings,
+        system=data.system_definition,
+        source_files=[item.model_dump() for item in data.source_files],
+    )
+    return {
+        "system": system_name,
+        "sensor_type": sensor_type,
+        "reading_count": len(readings),
+        "diagnosis": result,
     }
