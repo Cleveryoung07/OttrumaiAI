@@ -118,7 +118,7 @@ def _device_presence(device: dict, now: datetime | None = None) -> dict:
         if last_seen.tzinfo is None:
             last_seen = last_seen.replace(tzinfo=timezone.utc)
         age_seconds = max(0.0, (now - last_seen.astimezone(timezone.utc)).total_seconds())
-    ttl_seconds = max(1, int(os.getenv("MQTT_DEVICE_ONLINE_TTL_SECONDS", "30")))
+    ttl_seconds = max(1, int(os.getenv("MQTT_DEVICE_ONLINE_TTL_SECONDS", "10")))
     is_online = age_seconds is not None and age_seconds <= ttl_seconds
     return {
         **device,
@@ -279,6 +279,6 @@ def diagnose_fleet(data: LiveUnifiedDiagnosticRequest, request: Request):
             "Each device is diagnosed independently; readings are never compared across devices.",
             "An anomaly identifies an investigation target, not a confirmed physical root cause.",
             "Devices with a different sensor type are reported as conflicts and are not diagnosed against this request.",
-            "Offline devices remain in the registry but are excluded from live health/anomaly counts. Online status uses MQTT_DEVICE_ONLINE_TTL_SECONDS (default 30 seconds).",
+            "Offline devices remain in the registry but are excluded from live health/anomaly counts. Online status uses MQTT_DEVICE_ONLINE_TTL_SECONDS (default 10 seconds).",
         ],
     }
