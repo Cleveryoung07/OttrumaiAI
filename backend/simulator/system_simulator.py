@@ -10,12 +10,12 @@ class SystemSimulator:
         self.system = SystemDefinition(
             system="OttrumaiAI Simulated Temperature System",
             components=[
-                {"id": "sensor", "type": "sensor"},
-                {"id": "esp32", "type": "microcontroller"},
-                {"id": "mqtt", "type": "message_broker"},
-                {"id": "api", "type": "backend"},
-                {"id": "database", "type": "database"},
-                {"id": "frontend", "type": "frontend"}
+                {"id": "sensor", "type": "sensor", "telemetry_expected": True},
+                {"id": "esp32", "type": "microcontroller", "telemetry_expected": True},
+                {"id": "mqtt", "type": "message_broker", "telemetry_expected": True},
+                {"id": "api", "type": "backend", "telemetry_expected": True},
+                {"id": "database", "type": "database", "telemetry_expected": True},
+                {"id": "frontend", "type": "frontend", "telemetry_expected": True}
             ],
             connections=[
                 {"source": "sensor", "target": "esp32"},
