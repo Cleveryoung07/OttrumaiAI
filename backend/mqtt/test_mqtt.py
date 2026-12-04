@@ -249,7 +249,9 @@ def test_api_lifespan_preserves_routes_and_exposes_live_data(monkeypatch):
         assert client.post("/diagnose/unified", json={**base, "source_files": []}).status_code == 200
         assert client.post("/analyze-code", json={"source_files": [{"path": "a.py", "content": ""}]}).status_code == 200
 
-def test_live_diagnosis_reports_empty_buffer_and_sensor_type_conflict(monkeypatch):
+def test_live_diagnosis_reports_empty_buffer_and_sensor_type_conflict(monkeypatch, tmp_path):
+    # Keep this test isolated from the developer's persistent telemetry database.
+    monkeypatch.setenv("OTTRUMAI_TELEMETRY_DB", str(tmp_path / "empty-buffer.db"))
     class EmptySubscriber:
         def __init__(self, target): pass
         def start(self): pass
