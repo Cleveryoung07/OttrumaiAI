@@ -132,7 +132,11 @@ def encode_publications(messages: list[dict], scenario: str) -> list[bytes]:
         for message in messages
     ]
     if scenario == "duplicate_message":
-        return [payload for payload in payloads for _ in range(2)]
+        if not payloads:
+            return []
+        # Model one transport-level duplicate without duplicating the entire
+        # pipeline batch. This keeps the scenario focused on message deduplication.
+        return [payloads[0], payloads[0]]
     return payloads
 
 
