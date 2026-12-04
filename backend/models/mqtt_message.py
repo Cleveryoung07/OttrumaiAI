@@ -11,10 +11,11 @@ class MqttTelemetryMessage(BaseModel):
 
     message_id: str = Field(min_length=1, max_length=128)
     system: str = Field(min_length=1, max_length=200)
+    device_id: str = Field(default="default-device", min_length=1, max_length=128)
     sensor_type: str = Field(min_length=1, max_length=100)
     reading: Reading
 
-    @field_validator("message_id", "system", "sensor_type")
+    @field_validator("message_id", "system", "device_id", "sensor_type")
     @classmethod
     def reject_whitespace_only(cls, value: str) -> str:
         if not value.strip():
