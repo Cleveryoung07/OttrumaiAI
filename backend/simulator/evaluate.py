@@ -306,6 +306,43 @@ def run_evaluation():
     for pair in propagation.get("unconnected_fault_pairs", []):
         print(pair)
 
+    # Print Cross-Layer Fault Localization
+    localization = multiple_result.get("cross_layer_localization", {})
+
+    print("\n===== CROSS-LAYER FAULT LOCALIZATION =====")
+    print("Status:", localization.get("status"))
+    print("First observed anomaly component:",
+          localization.get("first_observed_anomaly_component"))
+
+    start_point = localization.get("investigation_start_point")
+    if start_point:
+        print("\nInvestigation Starting Point:", start_point["component"])
+        print("Fault Types:", ", ".join(start_point["fault_types"]))
+        print("Evidence Points:", start_point["evidence_points"])
+        print("Evidence:")
+        for item in start_point["evidence"]:
+            print("-", item)
+
+    print("\nRanked Candidates:")
+    for candidate in localization.get("ranked_candidates", []):
+        print(
+            f"- {candidate['component']}: "
+            f"{candidate['evidence_points']} evidence points"
+        )
+
+    print("\nObserved Divergence Boundaries:")
+    for boundary in localization.get("observed_divergence_boundaries", []):
+        print(
+            f"- {boundary['source_component']} -> "
+            f"{boundary['target_component']} "
+            f"({boundary['fault_type']})"
+        )
+
+    print("\nScoring Note:", localization.get("scoring_note"))
+    print("Limitations:")
+    for limitation in localization.get("limitations", []):
+        print("-", limitation)
+
 
 if __name__ == "__main__":
     run_evaluation()

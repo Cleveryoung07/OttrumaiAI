@@ -8,6 +8,7 @@ from models.evidence import EvidenceItem, DiagnosticEvidence
 from diagnostics.correlation import correlate_faults
 from diagnostics.rca import analyze_root_cause
 from diagnostics.propagation import analyze_fault_propagation
+from diagnostics.localization import localize_faults
 
 
 MAX_TELEMETRY_AGE_SECONDS = 5
@@ -351,6 +352,7 @@ def diagnose(readings: List[Reading], system: SystemDefinition, historical_snaps
         graph=graph,
         historical_snapshots=historical_snapshots
     )
+    localization_report = localize_faults(faults, graph, temporal_report)
     
     if not faults:
         return {
@@ -358,6 +360,7 @@ def diagnose(readings: List[Reading], system: SystemDefinition, historical_snaps
             "fault_count": 0,
             "faults": [],
             "temporal_analysis": temporal_report,
+            "cross_layer_localization": localization_report,
             "message": "No obvious faults detected."
         }
 
@@ -377,7 +380,8 @@ def diagnose(readings: List[Reading], system: SystemDefinition, historical_snaps
             "faults": faults,
             "root_cause_analysis": rca_report,
             "propagation_analysis": propagation_report,
-            "temporal_analysis": temporal_report
+            "temporal_analysis": temporal_report,
+            "cross_layer_localization": localization_report
         }
 
     return {
@@ -388,6 +392,7 @@ def diagnose(readings: List[Reading], system: SystemDefinition, historical_snaps
         "root_cause_analysis": rca_report,
         "propagation_analysis": propagation_report,
         "temporal_analysis": temporal_report,
+        "cross_layer_localization": localization_report,
         "message": (
             f"OttrumaiAI detected {len(faults)} anomalies."
         ),
