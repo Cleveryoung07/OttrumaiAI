@@ -113,8 +113,8 @@ def analyze_source_files(source_files: list[dict]) -> dict:
                 safe_evidence = line.strip()[:240]
                 if rule["id"] == "SEC001":
                     safe_evidence = re.sub(
-                        r"""(?i)(\\b(?:password|passwd|api[_-]?key|secret|token)\\b\\s*[:=]\\s*["\'])[^"\']+(["\'])""",
-                        r"\\1[REDACTED]\\2",
+                        r"""(?i)(\b(?:password|passwd|api[_-]?key|secret|token)\b\s*[:=]\s*["'])[^"']+(["'])""",
+                        r"\1[REDACTED]\2",
                         safe_evidence
                     )
                 findings.append({
