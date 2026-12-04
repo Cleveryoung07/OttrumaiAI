@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
 from diagnostics.unified import run_unified_diagnosis
+from models.system import SystemDefinition
+from models.telemetry import Reading
 from simulator.system_simulator import SystemSimulator
 
 
@@ -61,6 +63,34 @@ def test_unified_report_surfaces_missing_component_without_mutating_input():
     )
 
 
+def test_non_telemetry_infrastructure_is_not_flagged_as_missing():
+    now = datetime.now(timezone.utc)
+    system = SystemDefinition(
+        system="single-device",
+        components=[
+            {"id": "esp32", "type": "microcontroller", "telemetry_expected": True},
+            {"id": "mqtt", "type": "message_broker"},
+            {"id": "api", "type": "backend"},
+            {"id": "database", "type": "database"},
+            {"id": "frontend", "type": "frontend"},
+        ],
+        connections=[]
+    )
+    report = run_unified_diagnosis(
+        readings=[Reading(layer="esp32", value=24, unit="C", timestamp=now)],
+        system=system,
+        source_files=[],
+        quality_now=now
+    )
+    missing = [
+        item["component"]
+        for item in report["telemetry_quality"]["findings"]
+        if item["type"] == "missing_component"
+    ]
+    assert missing == []
+    assert report["telemetry_diagnosis"]["fault_count"] == 0
+
+
 def test_quality_findings_do_not_replace_existing_diagnostic_status():
     simulator, now, readings = _fixture()
     readings[0] = readings[0].model_copy(update={"timestamp": None})
@@ -77,7 +107,8 @@ if __name__ == "__main__":
         test_unified_report_surfaces_missing_timestamp,
         test_unified_report_surfaces_unit_inconsistency,
         test_unified_report_surfaces_missing_component_without_mutating_input,
-        test_quality_findings_do_not_replace_existing_diagnostic_status
+        test_quality_findings_do_not_replace_existing_diagnostic_status,
+        test_non_telemetry_infrastructure_is_not_flagged_as_missing
     ]
     for test in tests:
         test()
