@@ -11,6 +11,8 @@ def test_detects_hardcoded_secret_and_reports_line():
     assert finding["rule_id"] == "SEC001"
     assert finding["line"] == 2
     assert finding["file_path"] == "firmware/config.h"
+    assert "abc12345" not in finding["evidence"]
+    assert "[REDACTED]" in finding["evidence"]
 
 
 def test_detects_multiple_categories():
