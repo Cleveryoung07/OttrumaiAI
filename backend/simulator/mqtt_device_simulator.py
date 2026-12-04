@@ -49,7 +49,7 @@ def build_messages(
         raise ValueError("stale_seconds must be finite and greater than zero")
 
     if layers is None:
-        layers = ["esp32"] if scenario == "healthy" else list(PIPELINE_LAYERS)
+        layers = list(PIPELINE_LAYERS)
     if not layers or any(not layer.strip() for layer in layers):
         raise ValueError("layers must contain at least one non-blank component")
     if len(set(layers)) != len(layers):
@@ -171,7 +171,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--layers",
         type=_parse_layers,
-        help="comma-separated component layers; healthy defaults to esp32, fault scenarios default to the full pipeline",
+        help="comma-separated component layers; all scenarios default to the full pipeline",
     )
     parser.add_argument("--fault-layer", default="api")
     parser.add_argument("--fault-multiplier", type=_positive_float, default=10.0)
