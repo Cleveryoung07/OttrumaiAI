@@ -13,12 +13,12 @@ from simulator.mqtt_device_simulator import (
 )
 
 
-def test_healthy_default_simulates_one_virtual_esp32_reading():
+def test_healthy_default_simulates_full_pipeline_observations():
     messages = build_messages("demo", now=datetime(2026, 1, 1, tzinfo=timezone.utc))
-    assert len(messages) == 1
-    assert messages[0]["reading"]["layer"] == "esp32"
-    assert messages[0]["reading"]["status"] == "ok"
-    MqttTelemetryMessage.model_validate(messages[0])
+    assert {item["reading"]["layer"] for item in messages} == set(PIPELINE_LAYERS)
+    assert all(item["reading"]["status"] == "ok" for item in messages)
+    for message in messages:
+        MqttTelemetryMessage.model_validate(message)
 
 
 @pytest.mark.parametrize(
