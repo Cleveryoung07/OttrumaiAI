@@ -1,6 +1,7 @@
 """SQLite-backed persistent telemetry and device registry."""
 import os
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from models.mqtt_message import MqttTelemetryMessage
 
@@ -22,10 +23,18 @@ class SQLiteTelemetryStore:
                 PRIMARY KEY(system, device_id, message_id))""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_telemetry_device ON telemetry(system, device_id, received_at)")
 
+    @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.database_path, timeout=10)
         db.row_factory = sqlite3.Row
-        return db
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
 
     def add(self, message):
         with self._connect() as db:
