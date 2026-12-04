@@ -110,13 +110,20 @@ def analyze_source_files(source_files: list[dict]) -> dict:
                 if key in seen:
                     continue
                 seen.add(key)
+                safe_evidence = line.strip()[:240]
+                if rule["id"] == "SEC001":
+                    safe_evidence = re.sub(
+                        r"""(?i)(\\b(?:password|passwd|api[_-]?key|secret|token)\\b\\s*[:=]\\s*["\'])[^"\']+(["\'])""",
+                        r"\\1[REDACTED]\\2",
+                        safe_evidence
+                    )
                 findings.append({
                     "rule_id": rule["id"],
                     "severity": rule["severity"],
                     "title": rule["title"],
                     "file_path": raw_path,
                     "line": line_number,
-                    "evidence": line.strip()[:240],
+                    "evidence": safe_evidence,
                     "explanation": rule["explanation"],
                     "recommendation": rule["recommendation"],
                     "classification": "static_analysis_finding"
